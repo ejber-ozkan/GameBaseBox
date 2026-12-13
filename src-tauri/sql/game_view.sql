@@ -16,10 +16,10 @@ SELECT
     g.SidFilename as sidFilename,
     g.CRC as crc,
     y.Year as year,
-    CASE WHEN g.platform_id = 'c64' THEN
+    CASE WHEN g.platform_id IN ('c64', 'vic20', 'c128', 'pet') THEN
         CASE WHEN UPPER(TRIM(COALESCE(g.V_PalNTSC, ''))) IN ('1', '3', '4', 'P', 'B') THEN 1 ELSE 0 END
         ELSE CASE WHEN g.V_PalNTSC IN ('P', 'B') THEN 1 ELSE 0 END END as isPal,
-    CASE WHEN g.platform_id = 'c64' THEN
+    CASE WHEN g.platform_id IN ('c64', 'vic20', 'c128', 'pet') THEN
         CASE WHEN UPPER(TRIM(COALESCE(g.V_PalNTSC, ''))) IN ('2', '3', '4', 'N', 'B') THEN 1 ELSE 0 END
         ELSE CASE WHEN g.V_PalNTSC IN ('N', 'B') THEN 1 ELSE 0 END END as isNtsc,
     CASE WHEN g.V_TrueDriveEmu = '1' THEN 1 ELSE 0 END as trueDriveEmu,

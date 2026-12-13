@@ -92,7 +92,8 @@ GameBase database (`.mdb`) files, ROMs, screenshots, music, extras, and other me
 3. In GBBox, import the database and configure **C64 Platform Paths** in Settings.
 
 For automatic PAL/NTSC selection, VICE version compatibility, and global or
-per-game overrides, see [C64 emulation settings](docs/C64_EMULATION.md).
+per-game overrides, see [C64 emulation settings](docs/C64_EMULATION.md) and
+[VIC-20 emulation settings](docs/VIC20_EMULATION.md).
 
 Same goes for other platforms, download the database from the GameBase website for the platform you want to import and follow the same steps.
 
@@ -258,7 +259,7 @@ Open **Settings** from the top header bar:
 
 ## Release Notes
 
-The [0.7.3 release notes](RELEASE_NOTES_0.7.3.md) describe the performance, layout and settings changes, and rollback guidance.
+The [0.7.4 release notes](RELEASE_NOTES_0.7.4.md) describe the VIC-20 emulation fixes, VICE compatibility improvements, and upgrade guidance.
 
 Previous notes: [0.7.2](docs/release_notes/RELEASE_NOTES_0.7.2.md), [0.7.1](docs/release_notes/RELEASE_NOTES_0.7.1.md) and [0.7.0](docs/release_notes/RELEASE_NOTES_0.7.0.md).
 

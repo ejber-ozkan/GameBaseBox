@@ -51,7 +51,7 @@ impl Capabilities {
             .filter(|token| token.starts_with(['-', '+']))
             .collect();
         if !switches.contains("-pal") || !switches.contains("-ntsc") {
-            return Err("The selected emulator did not report C64 VICE command-line options. Select the actual x64/x64sc executable; wrappers must forward -help.".into());
+            return Err("The selected emulator did not report VICE command-line options. Select the actual VICE executable (e.g. x64/x64sc/xvic); wrappers must forward -help.".into());
         }
         Ok(Self {
             switches,
@@ -97,7 +97,7 @@ impl Capabilities {
             } else {
                 if arg.starts_with(['-', '+']) && !self.switches.contains(arg) {
                     return Err(format!(
-                        "This VICE build does not support the required C64 option {arg}"
+                        "This VICE build does not support the required option {arg}"
                     ));
                 }
                 Some(arg.clone())
@@ -154,7 +154,7 @@ pub(super) fn probe(executable: &Path, option: &str) -> Result<String, String> {
             std::thread::sleep(Duration::from_millis(20));
         }
         if timed_out {
-            return Err("VICE compatibility check timed out. Select the actual x64/x64sc executable rather than a launcher.".into());
+            return Err("VICE compatibility check timed out. Select the actual VICE executable rather than a launcher.".into());
         }
         let mut output = Vec::new();
         let mut errors = Vec::new();
@@ -200,7 +200,8 @@ pub fn detect(executable: &Path) -> Result<Capabilities, String> {
         .flatten()
     {
         if let Some(line) = version.lines().find(|line| {
-            line.contains("VICE") && (line.contains("x64") || line.contains("version"))
+            line.contains("VICE")
+                && (line.contains("x64") || line.contains("xvic") || line.contains("version"))
         }) {
             capabilities.version = line.trim().to_string();
         }
@@ -217,17 +218,20 @@ pub fn detect(executable: &Path) -> Result<Capabilities, String> {
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ViceInfo {
-    version: String,
-    drive_switches: &'static str,
-    virtual_device_switches: &'static str,
+    pub(crate) version: String,
+    pub(crate) drive_switches: &'static str,
+    pub(crate) virtual_device_switches: &'static str,
 }
 
-#[tauri::command]
-pub async fn check_c64_vice(executable_path: String) -> Result<ViceInfo, String> {
+async fn check_vice_for_platform(
+    executable_path: String,
+    profile_id: &str,
+    platform_id: &str,
+) -> Result<ViceInfo, String> {
     let executable = super::emulator::resolve_emulator_binary(
         &executable_path,
-        Some("vice-c64"),
-        Some("c64"),
+        Some(profile_id),
+        Some(platform_id),
         || "VICE executable was not found".into(),
     )?;
     let capabilities = detect(&executable)?;
@@ -248,10 +252,22 @@ pub async fn check_c64_vice(executable_path: String) -> Result<ViceInfo, String>
     })
 }
 
+#[tauri::command]
+pub async fn check_c64_vice(executable_path: String) -> Result<ViceInfo, String> {
+    check_vice_for_platform(executable_path, "vice-c64", "c64").await
+}
+
+#[tauri::command]
+pub async fn check_vic20_vice(executable_path: String) -> Result<ViceInfo, String> {
+    check_vice_for_platform(executable_path, "vice-vic20", "vic20").await
+}
+
 #[cfg(test)]
 pub fn seed_test_capabilities(executable: &Path) {
     let metadata = executable.metadata().unwrap();
-    let mut switches = String::from("-pal -ntsc -kernal -chargen -reu +reu -reusize ");
+    let mut switches = String::from(
+        "-pal -ntsc -kernal -chargen -reu +reu -reusize -memory -cart2 -cart4 -cart6 -cartA -cartB -cartmega +cart -raminitstartvalue ",
+    );
     for drive in [8, 9] {
         switches.push_str(&format!("-drive{drive}truedrive +drive{drive}truedrive "));
     }
@@ -354,6 +370,41 @@ mod tests {
         assert_eq!(
             actual[1],
             roms.join("kernal").to_string_lossy().replace('\\', "/")
+        );
+    }
+
+    #[test]
+    fn xvic_switches_adapt_for_modern_and_legacy_vice() {
+        let legacy = Capabilities::from_help(
+            "-pal -ntsc -truedrive +truedrive -virtualdev +virtualdev -memory -cart2 -cartA",
+        )
+        .unwrap();
+        let args = [
+            "-pal",
+            "-memory",
+            "16k",
+            "+drive8truedrive",
+            "+drive9truedrive",
+            "-trapdevice8",
+            "-cart2",
+            "/roms/dk-2000.crt",
+            "-cartA",
+            "/roms/dk-a000.crt",
+        ]
+        .map(String::from);
+        assert_eq!(
+            legacy.adapt(&args).unwrap(),
+            [
+                "-pal",
+                "-memory",
+                "16k",
+                "+truedrive",
+                "-virtualdev",
+                "-cart2",
+                "/roms/dk-2000.crt",
+                "-cartA",
+                "/roms/dk-a000.crt",
+            ]
         );
     }
 }

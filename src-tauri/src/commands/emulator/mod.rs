@@ -42,6 +42,13 @@ fn ensure_launch_paths_allowed(request: &LaunchRequest) -> Result<(), String> {
                 .and_then(|c64| c64.retroarch_config.as_deref()),
             "RetroArch config",
         ),
+        (
+            request
+                .vic20
+                .as_ref()
+                .and_then(|vic20| vic20.retroarch_config.as_deref()),
+            "RetroArch config",
+        ),
     ] {
         if let Some(path) = path.filter(|path| !path.trim().is_empty()) {
             ensure_allowed_path(path, what)?;
@@ -561,7 +568,9 @@ pub(crate) fn plan_launch(request: &LaunchRequest) -> Result<LaunchPlan, String>
     // Region / drive switches come first on the command line.
     let mut args: Vec<String> = Vec::new();
     let is_c64 = platform_id.unwrap_or("c64") == "c64";
+    let is_vic20 = platform_id == Some("vic20");
     let c64_layers = request.c64.clone().unwrap_or_default();
+    let vic20_layers = request.vic20.clone().unwrap_or_default();
     let c64_settings = if is_c64 {
         let metadata = if request.game_id.is_some() {
             super::c64::load_metadata(request.game_id.as_deref())
@@ -582,9 +591,32 @@ pub(crate) fn plan_launch(request: &LaunchRequest) -> Result<LaunchPlan, String>
     } else {
         None
     };
+    let vic20_settings = if is_vic20 {
+        let metadata = if request.game_id.is_some() {
+            super::vic20::load_metadata(request.game_id.as_deref())
+        } else {
+            super::vic20::Metadata {
+                region: if request.is_pal { "P" } else { "N" }.into(),
+                true_drive: if request.true_drive_emulation {
+                    "1"
+                } else {
+                    "0"
+                }
+                .into(),
+                ..Default::default()
+            }
+        };
+        Some(super::vic20::resolve(&metadata, &vic20_layers)?)
+    } else {
+        None
+    };
     if let Some(settings) = &c64_settings {
         if !is_retroarch {
             args.extend(super::c64::vice_args(settings, &c64_layers)?);
+        }
+    } else if let Some(settings) = &vic20_settings {
+        if !is_retroarch {
+            args.extend(super::vic20::vice_args(settings));
         }
     } else if family.altirra {
         args.push(if request.is_pal { "/pal" } else { "/ntsc" }.to_string());
@@ -597,7 +629,7 @@ pub(crate) fn plan_launch(request: &LaunchRequest) -> Result<LaunchPlan, String>
         }
     }
 
-    let c64_option_count = args.len();
+    let vice_option_count = args.len();
     let launch_metadata =
         load_game_launch_metadata(request.game_id.as_deref(), request.platform_id.as_deref());
 
@@ -659,23 +691,52 @@ pub(crate) fn plan_launch(request: &LaunchRequest) -> Result<LaunchPlan, String>
         None
     };
 
+    let mut is_vic20_cartridge = false;
     match &st_hard_disk {
         Some(disk) => push_atarist_harddisk_args(&mut args, family, request, &emulator, disk)?,
-        None => push_content_args(
-            &mut args,
-            family,
-            request,
-            &emulator,
-            &media,
-            &launch_metadata.gemus,
-        )?,
+        None => {
+            let vic20_cart_args = if !is_retroarch {
+                if let Some(settings) = &vic20_settings {
+                    super::vic20::resolve_cartridge_args(settings, &media.primary, &media.files)?
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            if let Some(cart_args) = vic20_cart_args {
+                is_vic20_cartridge = true;
+                args.extend(cart_args);
+            } else {
+                push_content_args(
+                    &mut args,
+                    family,
+                    request,
+                    &emulator,
+                    &media,
+                    &launch_metadata.gemus,
+                )?;
+            }
+        }
     }
 
     if !is_retroarch && c64_settings.is_some() {
         // Validate/extract content before executing the emulator's help probe.
-        let content_args = args.split_off(c64_option_count);
+        let content_args = args.split_off(vice_option_count);
         args = super::vice_compat::detect(&emulator)?.launch_args(&emulator, &args)?;
         args.extend(content_args);
+    } else if !is_retroarch {
+        if let Some(settings) = &vic20_settings {
+            let content_args = args.split_off(vice_option_count);
+            let capabilities = super::vice_compat::detect(&emulator)?;
+            args = capabilities.adapt(&args)?;
+            args.extend(super::vic20::optional_vice_args(
+                settings,
+                is_vic20_cartridge,
+                &capabilities,
+            ));
+            args.extend(content_args);
+        }
     }
     if is_retroarch {
         if let Some(settings) = &c64_settings {
@@ -690,6 +751,30 @@ pub(crate) fn plan_launch(request: &LaunchRequest) -> Result<LaunchPlan, String>
                 &c64_layers,
             )?;
             if let Some(config) = c64_layers
+                .retroarch_config
+                .as_deref()
+                .filter(|config| !config.trim().is_empty())
+            {
+                args.extend(["--config".into(), config.replace('\\', "/")]);
+            }
+            args.extend([
+                content.to_string_lossy().to_string(),
+                "--appendconfig".into(),
+                fragment.to_string_lossy().to_string(),
+            ]);
+        } else if let Some(settings) = &vic20_settings {
+            let content = args.pop().ok_or("VIC-20 launch is missing content")?;
+            let session = create_launch_temp_dir()?;
+            let (content, fragment) = super::vic20::prepare_retroarch(
+                &session,
+                &emulator,
+                Path::new(&content),
+                &media.primary,
+                &media.files,
+                settings,
+                &vic20_layers,
+            )?;
+            if let Some(config) = vic20_layers
                 .retroarch_config
                 .as_deref()
                 .filter(|config| !config.trim().is_empty())
@@ -721,6 +806,7 @@ pub(crate) fn plan_launch(request: &LaunchRequest) -> Result<LaunchPlan, String>
         exe_name,
         warnings: c64_settings
             .map(|settings| settings.warnings)
+            .or_else(|| vic20_settings.map(|settings| settings.warnings))
             .unwrap_or_default(),
     })
 }

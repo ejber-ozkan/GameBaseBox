@@ -13,9 +13,11 @@ import type {
   PlatformSettings,
 } from '../types/platform';
 import type { C64Preferences } from '../types/c64';
+import type { Vic20Preferences } from '../types/vic20';
 
 export interface Settings {
   c64Emulation?: C64Preferences;
+  vic20Emulation?: Vic20Preferences;
   screenshotsPath: string;
   soundsPath: string;
   musicianPhotosPath: string;

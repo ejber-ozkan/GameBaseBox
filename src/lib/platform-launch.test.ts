@@ -15,6 +15,25 @@ describe('buildPlatformAssetPath', () => {
     const other = buildLaunchRequest({ ...settings, activePlatformId: 'atari800' }, 'roms', 'game.atr', { id: 2813 });
     expect(other).not.toHaveProperty('c64');
   });
+
+  it('passes independent VIC-20 global and per-game overrides only for vic20', () => {
+    const settings = {
+      ...defaultSettings,
+      activePlatformId: 'vic20',
+      vic20Emulation: {
+        global: { region: 'pal' },
+        games: { '28': { memory: '16k', trueDrive: false } },
+      },
+    } as Settings;
+    const request = buildLaunchRequest(settings, 'roms', 'bongo.prg', { id: 28 });
+    expect(request).toHaveProperty('vic20', {
+      global: { region: 'pal' },
+      game: { memory: '16k', trueDrive: false },
+    });
+    expect(request).not.toHaveProperty('c64');
+    const c64Req = buildLaunchRequest({ ...settings, activePlatformId: 'c64' }, 'roms', 'game.d64', { id: 28 });
+    expect(c64Req).not.toHaveProperty('vic20');
+  });
   const baseSettings: Settings = {
     ...defaultSettings,
     activePlatformId: 'atarist',

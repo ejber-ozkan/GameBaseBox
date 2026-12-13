@@ -7,6 +7,7 @@ pub mod platforms;
 pub mod settings;
 pub mod setup;
 pub mod system;
+pub mod vic20;
 pub mod vice_compat;
 pub mod video;
 

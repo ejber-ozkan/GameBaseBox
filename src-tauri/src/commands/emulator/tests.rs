@@ -1738,3 +1738,107 @@ async fn test_launch_emulator_rejects_paths_outside_configured_settings() {
     );
     assert!(plan_launch(&request(games.join("Game.st"))).is_ok());
 }
+
+#[tokio::test]
+async fn test_vic20_plan_launch_reads_db_pal_memory_and_multipart_cartridges_with_mac_app_bundle() {
+    let dir = tempdir().unwrap();
+    let app_dir = dir.path().join("xvic.app");
+    let bin_dir = dir.path().join("bin");
+    std::fs::create_dir_all(&app_dir).unwrap();
+    std::fs::create_dir_all(&bin_dir).unwrap();
+
+    let companion_bin = bin_dir.join("xvic");
+    copy_test_emulator(&companion_bin);
+    super::super::vice_compat::seed_test_capabilities(&companion_bin);
+
+    // Build a temporary SQLite DB with a PAL 16K PRG game and a PAL two-part cartridge game.
+    let db_path = dir.path().join("vic20_test.sqlite");
+    let conn = rusqlite::Connection::open(&db_path).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE Games (
+            platform_id TEXT, GA_Id TEXT, FileToRun TEXT, V_PalNTSC TEXT, V_TrueDriveEmu TEXT, Gemus TEXT
+        );
+        INSERT INTO Games VALUES ('vic20', '28', '', '1', '0', 'memory=16k');
+        INSERT INTO Games VALUES ('vic20', '4', 'Donkey Kong PAL-2000.crt', '1', '0', 'cart2000=Donkey Kong PAL-2000\ncarta000=Donkey Kong PAL-A000');",
+    )
+    .unwrap();
+    drop(conn);
+
+    let _db_guard = crate::test_helpers::DbPathGuard::set(&db_path.to_string_lossy());
+
+    // 1. 16K PAL PRG game via macOS xvic.app bundle
+    let prg_path = dir.path().join("bongo.prg");
+    std::fs::write(&prg_path, b"prg").unwrap();
+    let prg_plan = plan_launch(&LaunchRequest {
+        platform_id: Some("vic20".into()),
+        emulator_profile_id: Some("vice-vic20".into()),
+        emulator_path: app_dir.to_string_lossy().to_string(),
+        rom_path: prg_path.to_string_lossy().to_string(),
+        game_id: Some("28".into()),
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(prg_plan.emulator, companion_bin);
+    assert!(prg_plan.args.contains(&"-pal".to_string()));
+    assert!(!prg_plan.args.contains(&"-ntsc".to_string()));
+    assert!(prg_plan.args.windows(2).any(|w| w == ["-memory", "16k"]));
+    assert!(prg_plan.args.contains(&"+cart".to_string()));
+    assert!(prg_plan.args.contains(&"-autostart".to_string()));
+
+    // 2. Two-part PAL cartridge ZIP (Donkey Kong) — must attach -cart2 and -cartA without -autostart or -flipname
+    let zip_path = dir.path().join("Donkey Kong (PAL).zip");
+    {
+        let file = std::fs::File::create(&zip_path).unwrap();
+        let mut zip = zip::ZipWriter::new(file);
+        let opts = zip::write::SimpleFileOptions::default();
+        zip.start_file("Donkey Kong PAL-2000.crt", opts).unwrap();
+        std::io::Write::write_all(&mut zip, b"cart2000").unwrap();
+        zip.start_file("Donkey Kong PAL-A000.crt", opts).unwrap();
+        std::io::Write::write_all(&mut zip, b"carta000").unwrap();
+        zip.finish().unwrap();
+    }
+    let cart_plan = plan_launch(&LaunchRequest {
+        platform_id: Some("vic20".into()),
+        emulator_profile_id: Some("vice-vic20".into()),
+        emulator_path: app_dir.to_string_lossy().to_string(),
+        rom_path: zip_path.to_string_lossy().to_string(),
+        game_id: Some("4".into()),
+        ..Default::default()
+    })
+    .unwrap();
+    assert!(cart_plan.args.contains(&"-pal".to_string()));
+    assert!(cart_plan.args.windows(2).any(|w| w == ["-memory", "none"]));
+    assert!(cart_plan.args.contains(&"-cart2".to_string()));
+    assert!(cart_plan.args.contains(&"-cartA".to_string()));
+    assert!(!cart_plan.args.contains(&"-autostart".to_string()));
+    assert!(!cart_plan.args.contains(&"-flipname".to_string()));
+    assert!(!cart_plan.args.contains(&"+cart".to_string()));
+}
+
+#[tokio::test]
+async fn test_check_c64_and_vic20_vice_support_app_bundles() {
+    let dir = tempdir().unwrap();
+    let bin_dir = dir.path().join("bin");
+    std::fs::create_dir_all(&bin_dir).unwrap();
+
+    for (app_name, bin_name, is_c64) in [("x64sc.app", "x64sc", true), ("xvic.app", "xvic", false)]
+    {
+        let app_dir = dir.path().join(app_name);
+        std::fs::create_dir_all(&app_dir).unwrap();
+        let companion_bin = bin_dir.join(bin_name);
+        copy_test_emulator(&companion_bin);
+        super::super::vice_compat::seed_test_capabilities(&companion_bin);
+
+        let info = if is_c64 {
+            super::super::vice_compat::check_c64_vice(app_dir.to_string_lossy().to_string())
+                .await
+                .unwrap()
+        } else {
+            super::super::vice_compat::check_vic20_vice(app_dir.to_string_lossy().to_string())
+                .await
+                .unwrap()
+        };
+        assert_eq!(info.drive_switches, "Per-drive");
+        assert_eq!(info.virtual_device_switches, "Per-device traps");
+    }
+}

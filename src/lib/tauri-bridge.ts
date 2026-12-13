@@ -84,6 +84,7 @@ export interface ScannedRom {
 
 export interface LaunchRequest {
   c64?: import('../types/c64').C64Layers;
+  vic20?: import('../types/vic20').Vic20Layers;
   platform_id?: string;
   emulator_profile_id?: string;
   emulator_path: string;
@@ -108,6 +109,16 @@ export async function getC64LaunchSettings(gameId: string, layers: import('../ty
 export async function checkC64Vice(executablePath: string): Promise<{ version: string; driveSwitches: string; virtualDeviceSwitches: string }> {
   if (!isTauri()) throw new Error('VICE compatibility checks are available in the desktop app.');
   return invoke('check_c64_vice', { executablePath });
+}
+
+export async function getVic20LaunchSettings(gameId: string, layers: import('../types/vic20').Vic20Layers): Promise<import('../types/vic20').Vic20Resolved> {
+  if (!isTauri()) throw new Error('Effective database settings are available in the desktop app.');
+  return invoke('get_vic20_launch_settings', { gameId, layers });
+}
+
+export async function checkVic20Vice(executablePath: string): Promise<{ version: string; driveSwitches: string; virtualDeviceSwitches: string }> {
+  if (!isTauri()) throw new Error('VICE compatibility checks are available in the desktop app.');
+  return invoke('check_vic20_vice', { executablePath });
 }
 
 export interface EmulatorProfileTestRequest {

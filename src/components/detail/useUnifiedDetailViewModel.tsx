@@ -421,7 +421,7 @@ export function useUnifiedDetailViewModel({
     nav.registerAction('play', () => document.getElementById('play-game-btn')?.click());
     nav.registerAction('play-web', () => document.getElementById('play-browser-btn')?.click());
     nav.registerAction('favorite', onToggleFavorite);
-    nav.registerAction('emulation-settings', () => document.getElementById('c64-emulation-settings')?.click());
+    nav.registerAction('emulation-settings', () => (document.getElementById('c64-emulation-settings') ?? document.getElementById('vic20-emulation-settings'))?.click());
     nav.registerAction('sid', () => (document.getElementById('sid-play-btn') ?? document.getElementById('sap-play-btn'))?.click());
     
     // Register actions for all gallery items

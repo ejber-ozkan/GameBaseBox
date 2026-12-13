@@ -2,6 +2,7 @@ import type { Settings } from '../contexts/SettingsContext';
 import type { LaunchRequest } from './tauri-bridge';
 import { PLATFORM_EMULATOR_PROFILES } from './platform-capabilities';
 import type { C64Layers, C64Preferences } from '../types/c64';
+import type { Vic20Layers, Vic20Preferences } from '../types/vic20';
 
 export function c64Layers(preferences: C64Preferences | undefined, gameId: string): C64Layers {
   return {
@@ -9,6 +10,14 @@ export function c64Layers(preferences: C64Preferences | undefined, gameId: strin
     game: preferences?.games?.[gameId] ?? {},
     ...(preferences?.swedish ? { swedish: preferences.swedish } : {}),
     ...(preferences?.danish ? { danish: preferences.danish } : {}),
+    ...(preferences?.retroarchConfig ? { retroarchConfig: preferences.retroarchConfig } : {}),
+  };
+}
+
+export function vic20Layers(preferences: Vic20Preferences | undefined, gameId: string): Vic20Layers {
+  return {
+    global: preferences?.global ?? {},
+    game: preferences?.games?.[gameId] ?? {},
     ...(preferences?.retroarchConfig ? { retroarchConfig: preferences.retroarchConfig } : {}),
   };
 }
@@ -106,6 +115,8 @@ export function buildLaunchRequest(
     platform_id: launchSettings.platformId,
     ...(launchSettings.platformId === 'c64' && settings.c64Emulation
       ? { c64: c64Layers(settings.c64Emulation, game.id.toString()) } : {}),
+    ...(launchSettings.platformId === 'vic20' && settings.vic20Emulation
+      ? { vic20: vic20Layers(settings.vic20Emulation, game.id.toString()) } : {}),
     emulator_profile_id: launchSettings.emulatorProfileId,
     emulator_path: launchSettings.emulatorPath,
     rom_path: buildPlatformAssetPath(settings, source, relativePath),

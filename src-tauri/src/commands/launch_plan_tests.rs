@@ -413,6 +413,9 @@ fn run_case(case: &Case) -> serde_json::Value {
     let emulator_dir = root.join("emu");
     let emulator = emulator_dir.join(case.emulator);
     touch(&emulator, "#!/bin/sh\n");
+    if case.platform == "vic20" && !case.profile.starts_with("retroarch-") {
+        crate::commands::vice_compat::seed_test_capabilities(&emulator);
+    }
     std::fs::create_dir_all(emulator_dir.join("system")).unwrap();
 
     let roms = root.join("roms");
@@ -451,6 +454,7 @@ fn run_case(case: &Case) -> serde_json::Value {
 
     let request = LaunchRequest {
         c64: None,
+        vic20: None,
         platform_id: Some(case.platform.to_string()),
         emulator_profile_id: Some(case.profile.to_string()),
         emulator_path: emulator.to_string_lossy().to_string(),

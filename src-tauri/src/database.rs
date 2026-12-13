@@ -500,7 +500,7 @@ fn rebuild_search_index(conn: &Connection) -> Result<(), String> {
 ///
 /// History: 1 = initial versioning; 2 = Extras(platform_id, GA_Id) index, drop the
 /// Games platform_id indexes (see `run_support_migrations`), refresh planner statistics.
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 /// Serialises migrations between the startup thread and `get_database_bootstrap_status`.
 static MIGRATION_LOCK: Mutex<()> = Mutex::new(());

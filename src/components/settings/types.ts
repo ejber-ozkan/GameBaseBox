@@ -104,11 +104,13 @@ export type EditableSettings = Pick<
   | 'language'
   | 'amigaDownloadTarget'
   | 'c64Emulation'
+  | 'vic20Emulation'
 >;
 
 export function getEditableSettings(settings: Settings): EditableSettings {
   return {
     c64Emulation: settings.c64Emulation,
+    vic20Emulation: settings.vic20Emulation,
     emulatorPath: settings.emulatorPath,
     hideAdultContent: settings.hideAdultContent,
     retroarchPath: settings.retroarchPath,

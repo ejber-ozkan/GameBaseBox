@@ -4,7 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [0.7.3] - Candidate
+## [0.7.4] - 2026-12-13
+
+### Added
+- Global and per-game VIC-20 emulation settings (region, memory expansion, true-drive, virtual devices), **Check VICE compatibility** for `xvic`, optional RetroArch config selection, and [VIC-20 emulation documentation](docs/VIC20_EMULATION.md).
+
+### Fixed
+- Decoded numeric `V_PalNTSC` region codes in `GameView` for all four VICE platforms (`c64`, `vic20`, `c128`, `pet`) with automatic `SCHEMA_VERSION` 3 upgrade while leaving non-VICE platforms untouched.
+- Applied VIC-20 `GEMUS` memory expansions (`3k`, `8k`, `16k`, `24k`, `32k` → `all`, block lists, explicit `-memory none` for unexpanded games) and single/multi-part cartridge load addresses (`-cart2`/`-cart4`/`-cart6`/`-cartA`/`-cartB`/`-cartmega` without `-autostart` or `.vfl` fliplists) in both standalone `xvic` and RetroArch `vice_xvic`.
+- Extended VICE `-help` capability detection and switch adaptation to `xvic` (including macOS `.app` bundles) and added `.d81`, `.rom`, and `.b0` to VIC-20 launch extensions.
+
+### Changed
+- Updated `next` and `eslint-config-next` to `16.5.1` to resolve Next.js security advisories.
+- Bumped version metadata to `0.7.4`. See [release notes](RELEASE_NOTES_0.7.4.md).
+
+## [0.7.3] - 2026-11-06
 
 ### Added
 - Reimport an imported platform's MDB from its Platform Paths settings page, behind a warning overlay; the reimport clears that platform's rows from every imported table, including tables the new MDB lacks.
@@ -22,7 +36,7 @@ All notable changes to this project will be documented in this file.
 - Emulator launch code split into modules driven by `platform-manifest.json`; UnifiedDetailLayout split into a view model and per-theme layouts.
 - zip 9.4, MSRV 1.88, rustfmt/clippy/coverage gates in CI.
 - Library backgrounds and README demos converted to WebP; machine-specific MDB paths moved to a git-ignored `platform-paths.local.json`.
-See [release notes](RELEASE_NOTES_0.7.3.md).
+See [release notes](docs/release_notes/RELEASE_NOTES_0.7.3.md).
 
 
 ## [0.7.0] - Candidate
