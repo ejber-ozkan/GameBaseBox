@@ -81,7 +81,7 @@ case "$OS" in
 esac
 
 echo "[GBBox] Building production release..."
-npm run build && npx tauri build "$@"
+npx tauri build "$@"
 
 echo "[GBBox] Build complete! Release bundles are located in:"
 echo "        src-tauri/target/release/bundle/"
