@@ -31,7 +31,7 @@
     "eslint-plugin-react-hooks": "7.0.1",
     "nanoid": "^3.3.18",
     "postcss": "^8.5.18",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.10.1",
