@@ -15,4 +15,4 @@ if not exist "node_modules\" (
 
 echo [GBBox] Using Rust: && rustc --version && cargo --version
 echo [GBBox] Building production release...
-npm run build && npx tauri build
+npx tauri build
